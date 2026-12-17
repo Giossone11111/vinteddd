@@ -12,9 +12,8 @@ DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 # =========================
 # FILTRI PLAYSTATION 5
 # =========================
-PRIX_MIN = 150          # sotto 150€ è quasi sempre truffa/rottame
-PRIX_MAX = 450          # sopra 450€ non è un affare
-MAX_NOTIFICHE_PER_SCAN = 3   # anti-spam: max 3 messaggi per esecuzione
+PRIX_MIN = 150          # sotto 100€ è quasi sempre truffa/rottame/accessorio
+PRIX_MAX = 950          # sopra 450€ non è un affare
 
 RECHERCHES = [
     {"label": "PlayStation 5", "search_text": "playstation 5"},
@@ -23,7 +22,6 @@ RECHERCHES = [
 
 INDICES_PS5 = ["playstation 5", "playstation5", "ps5", "ps 5"]
 
-# Parole che devono essere ASSENTI nel titolo
 MOTS_BANNIS = [
     # Accessori e parti
     "controller", "manette", "joystick", "dualsense", "dualshock",
@@ -231,23 +229,14 @@ def main():
         return
 
     seen_ids = charger_annonces_vues()
-    premier_lancement = (len(seen_ids) == 0)
-
     session, cookie_header = creer_session_vinted()
     nouveautes = 0
 
     for rech in RECHERCHES:
-        if nouveautes >= MAX_NOTIFICHE_PER_SCAN:
-            print(f"⏸️ Limite di {MAX_NOTIFICHE_PER_SCAN} notifiche raggiunto, mi fermo per evitare spam.")
-            break
-
         items = chercher_articles(session, cookie_header, rech["search_text"])
         print(f"Scansione [{rech['label']}] -> {len(items)} annunci grezzi ricevuti da Vinted")
 
         for item in reversed(items):
-            if nouveautes >= MAX_NOTIFICHE_PER_SCAN:
-                break
-
             item_id = str(item.get("id", ""))
             if not item_id or item_id in seen_ids:
                 continue
@@ -259,13 +248,12 @@ def main():
 
             seen_ids.add(item_id)
 
-            if not premier_lancement:
-                print(f"✅ PlayStation 5 trovata: {titre} [{rech['label']}]")
-                envoyer_discord(item, rech["label"])
-                nouveautes += 1
-                time.sleep(1.2)
+            print(f"✅ PlayStation 5 trovata: {titre} [{rech['label']}]")
+            envoyer_discord(item, rech["label"])
+            nouveautes += 1
+            time.sleep(0.2)  # solo per evitare rate limit Discord
 
-        time.sleep(random.uniform(1.5, 3))
+        time.sleep(random.uniform(0.5, 1.0))
 
     sauvegarder_annonces_vues(seen_ids)
     print(f"Scansione terminata ({nouveautes} novità inviate su Discord).")
