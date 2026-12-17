@@ -1,0 +1,44 @@
+name: Vinted Monitor
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: vinted-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  scan-vinted:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Installer curl_cffi
+        run: pip install curl_cffi
+
+      - name: Lancer le scan Vinted
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python bot_vinted.py
+
+      - name: Sauvegarder la mémoire des annonces vues
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add seen_items.json
+          if ! git diff --staged --quiet; then
+            git commit -m "Mise à jour mémoire annonces"
+            git pull --no-rebase -X theirs origin main || git pull --rebase -X theirs origin main
+            git push
+          fi
